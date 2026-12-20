@@ -1,0 +1,465 @@
+---
+title: "460-Home Credit Risk"
+author: "Mohammad Alavi"
+date: '2022-10-29'
+output: html_document
+---
+
+```{r setup, include=FALSE}
+install.packages("knitr")
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r}
+#reading application train dataset
+application_train.df <- read.csv("application_train.csv")
+attach(application_train.df)
+```
+```{r}
+#looking at the data
+str(application_train.df)
+names(application_train.df)
+dim(application_train.df)
+summary(application_train.df)
+```
+## Cleaning the application train
+```{r}
+missing_val <- apply(application_train.df,2,function(x) sum(is.na(x)))
+
+missing_val
+
+application_cleaned.df <- data.frame(SK_ID_CURR,TARGET,NAME_CONTRACT_TYPE,CODE_GENDER,FLAG_OWN_CAR,FLAG_OWN_REALTY,CNT_CHILDREN,AMT_INCOME_TOTAL,AMT_CREDIT,AMT_ANNUITY,AMT_GOODS_PRICE,NAME_INCOME_TYPE,NAME_EDUCATION_TYPE,NAME_FAMILY_STATUS,NAME_HOUSING_TYPE,DAYS_BIRTH,DAYS_EMPLOYED,DAYS_REGISTRATION,DAYS_ID_PUBLISH,OCCUPATION_TYPE,CNT_FAM_MEMBERS,REGION_RATING_CLIENT,REGION_RATING_CLIENT_W_CITY,WEEKDAY_APPR_PROCESS_START,REG_REGION_NOT_LIVE_REGION,REG_REGION_NOT_WORK_REGION,LIVE_REGION_NOT_WORK_REGION,REG_CITY_NOT_LIVE_CITY,REG_CITY_NOT_WORK_CITY,LIVE_CITY_NOT_WORK_CITY,ORGANIZATION_TYPE,EXT_SOURCE_2,FONDKAPREMONT_MODE,HOUSETYPE_MODE,WALLSMATERIAL_MODE,EMERGENCYSTATE_MODE,OBS_30_CNT_SOCIAL_CIRCLE,DEF_30_CNT_SOCIAL_CIRCLE,OBS_60_CNT_SOCIAL_CIRCLE,DEF_60_CNT_SOCIAL_CIRCLE,DAYS_LAST_PHONE_CHANGE)
+
+#saving the cleaned application train dataset
+write.csv(application_cleaned.df,row.names = TRUE,file = "application_cleaned.csv")
+```
+## Cleaning credit card balance
+```{r}
+credit_card_balance <- read.csv("credit_card_balance.csv")
+
+missing_val <- apply(credit_card_balance,2,function(x) sum(is.na(x)))
+
+missing_val
+
+credit_card_balance[, c('AMT_DRAWINGS_ATM_CURRENT', 'AMT_DRAWINGS_OTHER_CURRENT', 
+                        'AMT_DRAWINGS_POS_CURRENT', 'AMT_PAYMENT_CURRENT', 'CNT_DRAWINGS_ATM_CURRENT', 
+                        'CNT_DRAWINGS_OTHER_CURRENT', 'CNT_DRAWINGS_POS_CURRENT')] <- list(NULL)
+
+missing_val <- apply(credit_card_balance,2,function(x) sum(is.na(x)))
+
+missing_val
+
+write.csv(credit_card_balance, "credit_card_balance_clean.csv", row.names=TRUE)
+
+```
+## Cleaning previous application
+```{r}
+prev_app <- read.csv("previous_application (1).csv")
+
+missing_apps <- apply(prev_app,2,function(x) sum(is.na(x)))
+missing_apps
+
+prev_app[,c("AMT_GOODS_PRICE")] <- list(NULL)
+
+prev_app_clean <- as.data.frame(prev_app)
+
+prev_app_clean[is.na(prev_app_clean)] <- 0
+
+write.csv(prev_app_clean,row.names = TRUE , file = "prev_app_clean.csv")
+```
+## Cleaning bureau balance
+```{r}
+balance <- read.csv("bureau_balance.csv")
+
+#look at data
+str(balance)
+names(balance)
+dim(balance)
+summary(balance)
+
+#remove missing values
+missing_val_balance <- apply(balance,2,function(x) sum(is.na(x)))
+
+write.csv(balance,row.names = TRUE , file = "balance.csv")
+```
+## Cleaning bureau 
+```{r}
+balance <- read.csv("bureau_balance.csv")
+
+#look at data
+str(balance)
+names(balance)
+dim(balance)
+summary(balance)
+
+#remove missing values
+missing_val_balance <- apply(balance,2,function(x) sum(is.na(x)))
+
+write.csv(balance,row.names = TRUE , file = "balance.csv")
+```
+
+## Selecting variables from different datasets
+prev application - annuity, amt application, downpayemnt, amt goods price, rate interest primary, rate interest privileged, CNT payment
+bureau clean - days credit, credit day overdue, amt credit max overdue, cnt credit prolong, amt credit sum, amt credit sum debt, amt credit sum limit, amt credit sum overdue 
+bureau balance clean  - not used
+credit card balance - months balance, amt balance, amt credit limit actual, amt drawings current, amt inst min regularity, amt payment total current, amt receivable principal, amt receivable, total receivable, cnt drawings current, cnt installment mature cum
+installment payment - num install version, days installment, days entry payment, amt installment, amt payment
+POS cash balance - months balance, cnt installment, cnt installment future, sk dpd
+
+```{r}
+#previous application
+application_cleaned.df <- read.csv("application_cleaned.csv")
+previous_app.df <- read.csv("prev_app_clean.csv")
+attach(previous_app.df)
+str(previous_app.df)
+SK_ID_CURR <- as.factor(SK_ID_CURR)
+avg_amt_credit <- aggregate(AMT_CREDIT, list(SK_ID_CURR), FUN=mean)
+avg_annuity <- aggregate(AMT_ANNUITY,list(SK_ID_CURR),FUN=mean)
+avg_amt_application <- aggregate(AMT_APPLICATION,list(SK_ID_CURR), FUN=mean)
+avg_downpayment <- aggregate(AMT_DOWN_PAYMENT,list(SK_ID_CURR), FUN=mean)
+avg_goods_price <- aggregate(AMT_GOODS_PRICE,list(SK_ID_CURR), FUN=mean)
+avg_interest_primary <- aggregate(RATE_INTEREST_PRIMARY,list(SK_ID_CURR), FUN=mean)
+avg_interest_priviledged <- aggregate(RATE_INTEREST_PRIVILEGED,list(SK_ID_CURR), FUN=mean)
+total_payment <- aggregate(CNT_PAYMENT,list(SK_ID_CURR), FUN=sum)
+detach()  
+```
+```{r}
+#bureau
+bureau_clean.df <- read.csv("bureau_clean.csv")
+attach(bureau_clean.df)
+str(bureau_clean.df)
+SK_ID_CURR <- as.factor(SK_ID_CURR)
+avg_days_credit <- aggregate(DAYS_CREDIT,list(SK_ID_CURR), FUN=mean)
+avg_credit_overdue <- aggregate(CREDIT_DAY_OVERDUE,list(SK_ID_CURR), FUN=mean)
+avg_creditmax_overdue <- aggregate(AMT_CREDIT_MAX_OVERDUE,list(SK_ID_CURR), FUN=mean)
+count_credit_prolong <- aggregate(CNT_CREDIT_PROLONG,list(SK_ID_CURR), FUN=sum)
+avg_credit_sum <- aggregate(AMT_CREDIT_SUM,list(SK_ID_CURR), FUN=mean)
+avg_credit_debt <- aggregate(AMT_CREDIT_SUM_DEBT,list(SK_ID_CURR), FUN=mean)
+avg_credit_limit <- aggregate(AMT_CREDIT_SUM_LIMIT,list(SK_ID_CURR), FUN=mean)
+avg_amt_overdue <- aggregate(AMT_CREDIT_SUM_OVERDUE,list(SK_ID_CURR), FUN=mean)
+detach()
+```
+```{r}
+#credit card balance 
+credit_card_clean.df <- read.csv("credit_card_balance_clean.csv")
+summary(credit_card_clean.df)
+attach(credit_card_clean.df)
+str(credit_card_clean.df)
+credit_card_clean.df$SK_ID_CURR <- as.factor(credit_card_clean.df$SK_ID_CURR)
+avg_months_balance <- aggregate(MONTHS_BALANCE,list(credit_card_clean.df$SK_ID_CURR), FUN=mean)
+avg_amt_balance <- aggregate(credit_card_clean.df$AMT_BALANCE,list(credit_card_clean.df$SK_ID_CURR), FUN=mean)
+summary(avg_amt_balance)
+avg_credit_limit <- aggregate(AMT_CREDIT_LIMIT_ACTUAL,list(credit_card_clean.df$SK_ID_CURR), FUN=mean)
+avg_drawing <- aggregate(AMT_DRAWINGS_CURRENT,list(credit_card_clean.df$SK_ID_CURR), FUN=mean)
+avg_min_regularity <- aggregate(AMT_INST_MIN_REGULARITY,list(credit_card_clean.df$SK_ID_CURR), FUN=mean)
+avg_payment <- aggregate(AMT_PAYMENT_TOTAL_CURRENT,list(credit_card_clean.df$SK_ID_CURR), FUN=mean)
+avg_receivable_principal <- aggregate(AMT_RECEIVABLE_PRINCIPAL,list(credit_card_clean.df$SK_ID_CURR), FUN=mean)
+avg_receivable <- aggregate(AMT_RECIVABLE,list(credit_card_clean.df$SK_ID_CURR), FUN=mean)
+avg_total_receivable <- aggregate(AMT_TOTAL_RECEIVABLE,list(credit_card_clean.df$SK_ID_CURR), FUN=mean)
+total_drawing_current <- aggregate(CNT_DRAWINGS_CURRENT,list(credit_card_clean.df$SK_ID_CURR), FUN=sum)
+total_installments <- aggregate(CNT_INSTALMENT_MATURE_CUM,list(credit_card_clean.df$SK_ID_CURR), FUN=sum)
+detach()
+```
+```{r}
+#installment payment 
+installment_payments.df <- read.csv("installments_payments_clean.csv")
+attach(installment_payments.df)
+str(installment_payments.df)
+installment_payments.df$SK_ID_CURR <- as.factor(installment_payments.df$SK_ID_CURR)
+total_installment_version <- aggregate(NUM_INSTALMENT_VERSION,list(installment_payments.df$SK_ID_CURR), FUN=sum)
+avg_days_installment <- aggregate(DAYS_INSTALMENT,list(installment_payments.df$SK_ID_CURR), FUN=mean)
+avg_days_payment <- aggregate(DAYS_ENTRY_PAYMENT,list(installment_payments.df$SK_ID_CURR), FUN=mean)
+avg_amt_installment <- aggregate(AMT_INSTALMENT,list(installment_payments.df$SK_ID_CURR), FUN=mean)
+avg_amt_payment <- aggregate(AMT_PAYMENT,list(installment_payments.df$SK_ID_CURR), FUN=sum)
+detach()
+```
+```{r}
+#POS Cash balance 
+POS_CASH_balance_clean.df <- read.csv("POS_CASH_balance_Clean.csv")
+attach(POS_CASH_balance_clean.df)
+str(POS_CASH_balance_clean.df)
+POS_CASH_balance_clean.df$SK_ID_CURR <- as.factor(POS_CASH_balance_clean.df$SK_ID_CURR)
+avg_months_balance <- aggregate(MONTHS_BALANCE,list(POS_CASH_balance_clean.df$SK_ID_CURR),FUN=mean)
+cnt_installments <- aggregate(CNT_INSTALMENT,list(POS_CASH_balance_clean.df$SK_ID_CURR),FUN=sum)
+cnt_installments_future <- aggregate(CNT_INSTALMENT_FUTURE,list(POS_CASH_balance_clean.df$SK_ID_CURR),FUN=sum)
+avg_sk_dpd <- aggregate(SK_DPD,list(POS_CASH_balance_clean.df$SK_ID_CURR),FUN=mean)
+detach()
+```
+```{r}
+#reading the merged dataset
+application_merged.df <- read.csv("application_clean_v1.csv")
+summary(application_merged.df)
+
+#cleaning the merged dataset
+application_merged.df <- application_merged.df[,-(60:67)]
+application_merged.df <- application_merged.df[,c(-1,-3)]
+summary(application_merged.df)
+
+#imputing the missing vals in the merged datset by taking means
+application_merged.df$AMT_GOODS_PRICE[is.na(application_merged.df$AMT_GOODS_PRICE)] <- 538396
+application_merged.df$CNT_FAM_MEMBERS[is.na(application_merged.df$CNT_FAM_MEMBERS)] <- 2
+application_merged.df$EXT_SOURCE_2[is.na(application_merged.df$EXT_SOURCE_2)] <- 0.5
+application_merged.df$OBS_30_CNT_SOCIAL_CIRCLE[is.na(application_merged.df$OBS_30_CNT_SOCIAL_CIRCLE)] <- 1.4
+application_merged.df$DEF_30_CNT_SOCIAL_CIRCLE[is.na(application_merged.df$DEF_30_CNT_SOCIAL_CIRCLE)] <- 0.14
+application_merged.df$OBS_60_CNT_SOCIAL_CIRCLE[is.na(application_merged.df$OBS_60_CNT_SOCIAL_CIRCLE)] <- 1.4
+application_merged.df$DEF_60_CNT_SOCIAL_CIRCLE[is.na(application_merged.df$DEF_60_CNT_SOCIAL_CIRCLE)] <- 0.1
+application_merged.df$avg_amt_credit[is.na(application_merged.df$avg_amt_credit)] <- 170071
+application_merged.df$avg_annuity[is.na(application_merged.df$avg_annuity)] <- 12071
+application_merged.df$avg_amt_application[is.na(application_merged.df$avg_amt_application)] <- 154006
+application_merged.df$avg_downpayment[is.na(application_merged.df$avg_downpayment)] <- 4306
+application_merged.df$avg_goods_price[is.na(application_merged.df$avg_goods_price)] <- 154016
+application_merged.df$avg_interest_primary[is.na(application_merged.df$avg_interest_primary)] <- 0
+application_merged.df$avg_interest_priviledged[is.na(application_merged.df$avg_interest_priviledged)] <- 0
+application_merged.df$total_payment[is.na(application_merged.df$total_payment)] <- 61
+application_merged.df$avg_days_credit[is.na(application_merged.df$avg_days_credit)] <- -1083
+application_merged.df$avg_credit_overdue[is.na(application_merged.df$avg_credit_overdue)] <- 1.04
+application_merged.df$avg_creditmax_overdue[is.na(application_merged.df$avg_creditmax_overdue)] <- 1945
+application_merged.df$count_credit_prolong[is.na(application_merged.df$count_credit_prolong)] <- 0.04
+application_merged.df$avg_credit_sum[is.na(application_merged.df$avg_credit_sum)] <- 378077
+application_merged.df$avg_credit_debt[is.na(application_merged.df$avg_credit_debt)] <- 136926
+application_merged.df$avg_credit_limit[is.na(application_merged.df$avg_credit_limit)] <- 3956
+application_merged.df$avg_amt_overdue[is.na(application_merged.df$avg_amt_overdue)] <- 49.5
+application_merged.df$total_installment_version[is.na(application_merged.df$total_installment_version)] <- 33.82
+application_merged.df$avg_days_installment[is.na(application_merged.df$avg_days_installment)] <- -909
+application_merged.df$avg_days_payment[is.na(application_merged.df$avg_days_payment)] <- -919.7
+application_merged.df$avg_amt_installment[is.na(application_merged.df$avg_amt_installment)] <- 18393
+application_merged.df$avg_amt_payment[is.na(application_merged.df$avg_amt_payment)] <- 677904
+application_merged.df$cnt_installments[is.na(application_merged.df$cnt_installments)] <- 501.5
+application_merged.df$cnt_installments_future[is.na(application_merged.df$cnt_installments_future)] <- 308
+application_merged.df$avg_sk_dpd[is.na(application_merged.df$avg_sk_dpd)] <- 4.4
+application_merged.df$AMT_ANNUITY[is.na(application_merged.df$AMT_ANNUITY)] <- 27109
+summary(application_merged.df)
+```
+
+```{r}
+library(car)
+library(cowplot)
+library(ggplot2)
+library(corrplot)
+```
+
+## Checking for High Correlation
+
+```{r}
+##checking for correlation
+str(application_merged.df)
+application_train.cor <- cor(application_merged.df[,c(-1,-2,-3,-4,-5,-6,-12,-13,-14,-15,-20,-24,-31,-33,-34,-35,-36)])
+application_train.cor
+```
+```{r}
+##running the Logistic Regression model
+application_merged.df <- application_merged.df[,c(-1,-7,-11,-22,-26,-39)]
+
+application_merged.df$TARGET <- as.factor(application_merged.df$TARGET)
+application_merged.df$NAME_CONTRACT_TYPE <- as.factor(application_merged.df$NAME_CONTRACT_TYPE)
+application_merged.df$CODE_GENDER <- as.factor(application_merged.df$CODE_GENDER)
+application_merged.df$FLAG_OWN_CAR <- as.factor(application_merged.df$FLAG_OWN_CAR)
+application_merged.df$FLAG_OWN_REALTY <- as.factor(application_merged.df$FLAG_OWN_REALTY)
+application_merged.df$NAME_INCOME_TYPE <- as.factor(application_merged.df$NAME_INCOME_TYPE)
+application_merged.df$NAME_EDUCATION_TYPE <- as.factor(application_merged.df$NAME_EDUCATION_TYPE)
+application_merged.df$NAME_FAMILY_STATUS <- as.factor(application_merged.df$NAME_FAMILY_STATUS)
+application_merged.df$NAME_EDUCATION_TYPE <- as.factor(application_merged.df$NAME_EDUCATION_TYPE)
+application_merged.df$OCCUPATION_TYPE <- as.factor(application_merged.df$OCCUPATION_TYPE)
+application_merged.df$CNT_CHILDREN <- as.numeric(application_merged.df$CNT_CHILDREN)
+application_merged.df$DAYS_BIRTH <- as.numeric(application_merged.df$DAYS_BIRTH)
+application_merged.df$DAYS_EMPLOYED <- as.factor(application_merged.df$DAYS_EMPLOYED)
+application_merged.df$DAYS_ID_PUBLISH <- as.numeric(application_merged.df$DAYS_ID_PUBLISH)
+application_merged.df$NAME_HOUSING_TYPE <- as.factor(application_merged.df$NAME_HOUSING_TYPE)
+application_merged.df$REG_CITY_NOT_LIVE_CITY <- as.factor(application_merged.df$REG_CITY_NOT_LIVE_CITY)
+application_merged.df$ORGANIZATION_TYPE <- as.factor(application_merged.df$ORGANIZATION_TYPE)
+application_merged.df$WEEKDAY_APPR_PROCESS_START <- as.factor(application_merged.df$WEEKDAY_APPR_PROCESS_START)
+application_merged.df$FONDKAPREMONT_MODE <- as.factor(application_merged.df$FONDKAPREMONT_MODE)
+application_merged.df$HOUSETYPE_MODE <- as.factor(application_merged.df$HOUSETYPE_MODE)
+application_merged.df$EMERGENCYSTATE_MODE <- as.factor(application_merged.df$EMERGENCYSTATE_MODE)
+application_merged.df$WALLSMATERIAL_MODE <- as.factor(application_merged.df$WALLSMATERIAL_MODE)
+application_merged.df$DAYS_LAST_PHONE_CHANGE <- as.factor(application_merged.df$DAYS_LAST_PHONE_CHANGE)
+detach()
+```
+
+## Original Model
+```{r} 
+application_merged.df <- na.omit(application_merged.df)
+
+set.seed(7)
+sample <- sample(c(TRUE,FALSE), nrow(application_merged.df), replace=TRUE, prob=c(0.8,0.2))
+train <- application_merged.df[sample,]
+test <- application_merged.df[!sample,]
+
+model <- glm(TARGET~.,data = train, family = binomial(link = "logit"))
+summary(model)
+
+##Optimal Cutoff
+install.packages("InformationValue")
+library(InformationValue)
+
+##Predictions
+predicted <- predict(model,test[,-1],type = "response")
+predicted
+optimal_cutoff <- optimalCutoff(actuals = test_outcome, predictedScores = predicted_2)
+optimal_cutoff  
+
+probablities <- ifelse(predicted>0.49,1,0) 
+
+
+accuracy <- mean(accuracy==test$TARGET)
+accuracy
+
+
+sum(probablities==0 & test$TARGET==0)
+
+matrix <- confusionMatrix(probabilities,test_outcome)
+```
+
+## Model with equal split 
+```{r}
+noNA_application_merged_test.df <- read.csv("noNA_application_merged_test.csv")
+noNA_application_merged_test.df <- na.omit(noNA_application_merged_test.df)
+noNA_application_merged_test.df$TARGET <- as.factor(noNA_application_merged_test.df$TARGET)
+noNA_application_merged_test.df <- noNA_application_merged_test.df[,-10]
+
+##converting all the characters to factors
+library(dplyr)
+noNA_application_merged_test.df <- noNA_application_merged_test.df %>% mutate_if(is.character, as.factor)
+
+##logistic regression
+set.seed(7)
+sample <- sample(c(TRUE,FALSE), nrow(noNA_application_merged_test.df), replace=TRUE, prob=c(0.8,0.2))
+train <- noNA_application_merged_test.df[sample,]
+test <- noNA_application_merged_test.df[!sample,]
+
+model <- glm(TARGET~.,data = train, family = binomial(link = "logit"))
+summary(model)
+
+
+##Predictions
+predicted <- predict(model,test[,-1],type = "response")
+predicted
+
+probablities <- ifelse(predicted>0.49,1,0) 
+probablities
+
+sum(probablities==1 & test$TARGET==1)
+
+```
+##feature selection - Boruta Model
+```{r}
+library(lattice)
+library(Boruta)
+library(mlbench)
+library(caret)
+library(randomForest)
+
+set.seed(7)
+data(noNA_application_merged_test.df)
+control <- trainControl(method="repeatedcv",number=10, repeats = 3)
+
+model_train <- train(noNA_application_merged_test.df$TARGET~., data = noNA_application_merged_test.df, method = "lvq", preProcess="scale", trControl=control)
+
+str(noNA_application_merged_test.df)
+
+Boruta(TARGET ~. , data=noNA_application_merged_test.df, doTrace=2, maxRuns = 500)
+boruta <- Boruta(TARGET ~. , data=noNA_application_merged_test.df, doTrace=2, maxRuns = 200)
+print(boruta)
+bor <- TentativeRoughFix(boruta)
+print(bor)
+attStats(boruta)
+
+set.seed(222)
+
+getNonRejectedFormula(boruta)
+
+set.seed(11)
+
+sample= sample(c(TRUE, FALSE), nrow(noNA_application_merged_test.df), replace = TRUE, prob= c(0.8,0.2))
+
+train <- noNA_application_merged_test.df[sample,]
+test <- noNA_application_merged_test.df[!sample,]
+
+
+
+BorutaModel <- glm(TARGET ~ NAME_CONTRACT_TYPE + CODE_GENDER + AMT_INCOME_TOTAL + 
+                      AMT_CREDIT + AMT_ANNUITY + NAME_INCOME_TYPE + NAME_EDUCATION_TYPE + 
+                      NAME_FAMILY_STATUS + DAYS_BIRTH + DAYS_EMPLOYED + DAYS_REGISTRATION + 
+                      DAYS_ID_PUBLISH + OCCUPATION_TYPE + REGION_RATING_CLIENT_W_CITY + 
+                      ORGANIZATION_TYPE + EXT_SOURCE_2 + DEF_30_CNT_SOCIAL_CIRCLE + 
+                      DEF_60_CNT_SOCIAL_CIRCLE + DAYS_LAST_PHONE_CHANGE + avg_amt_credit + 
+                      avg_annuity + avg_amt_application + avg_downpayment + avg_goods_price + 
+                      total_payment + avg_days_credit + avg_credit_overdue + avg_creditmax_overdue + 
+                      avg_credit_sum + avg_credit_debt + avg_credit_limit + avg_amt_overdue + 
+                      total_installment_version + avg_days_installment + avg_days_payment + 
+                      avg_amt_installment + avg_amt_payment + cnt_installments + 
+                      cnt_installments_future + avg_sk_dpd, data= train, family = binomial(link = "logit"))
+##Predictions
+predicted <- predict(BorutaModel,test[,-1],type = "response")
+predicted
+
+probabilities <- ifelse(predicted_2>0.49,1,0) 
+probabilities <- as.factor(probabilities)
+
+test_outcome <- (test$TARGET)
+
+sum(probabilities==0 & test$TARGET==1)
+
+library(ggplot2)
+library(lattice)
+library(caret)
+str(probabilities)
+matrix <- confusionMatrix(probabilities,test_outcome)
+matrix
+```
+
+## feature selection - Step AIC model
+```{r}
+install.packages("MASS")
+install.packages("car")
+library(MASS)
+stepAIC(model, direction = "both")
+
+set.seed(7)
+sample <- sample(c(TRUE,FALSE), nrow(noNA_application_merged_test.df), replace=TRUE, prob=c(0.8,0.2))
+train2 <- noNA_application_merged_test.df[sample,]
+test2 <- noNA_application_merged_test.df[!sample,]
+
+model_AIC <- glm(formula = TARGET ~ NAME_CONTRACT_TYPE + CODE_GENDER + FLAG_OWN_CAR + 
+    NAME_INCOME_TYPE + NAME_FAMILY_STATUS + NAME_HOUSING_TYPE + 
+    DAYS_BIRTH + DAYS_EMPLOYED + DAYS_ID_PUBLISH + OCCUPATION_TYPE + 
+    REGION_RATING_CLIENT_W_CITY + REG_REGION_NOT_LIVE_REGION + 
+    EXT_SOURCE_2 + HOUSETYPE_MODE + WALLSMATERIAL_MODE + DEF_60_CNT_SOCIAL_CIRCLE + 
+    avg_amt_credit + avg_annuity + avg_amt_application + avg_interest_primary + 
+    avg_interest_priviledged + total_payment + avg_days_credit + 
+    avg_credit_overdue + avg_credit_sum + avg_credit_debt + avg_amt_overdue + 
+    total_installment_version + avg_days_installment + cnt_installments + 
+    cnt_installments_future + avg_sk_dpd, family = binomial(link = "logit"), 
+    data = train)
+
+
+##Predictions
+predicted_2 <- predict(model_AIC,test[,-1],type = "response")
+predicted_2
+
+probabilities <- ifelse(predicted_2>0.49,1,0) 
+probabilities <- as.factor(probabilities)
+
+test_outcome <- (test$TARGET)
+
+sum(probabilities==0 & test$TARGET==1)
+
+library(ggplot2)
+library(lattice)
+library(caret)
+str(probabilities)
+matrix <- confusionMatrix(probabilities,test_outcome)
+matrix
+```
+
+
+
+
+
+
+
+
+
+
+
+
